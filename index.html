@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Surya’s Market Desk</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Semi+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a1220;--panel:#101b2e;--line:#22324d;--ink:#e6eefb;--mute:#93a4c0;--up:#22c58b;--down:#f0506e;--gold:#f2b84b;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:1180px;margin:auto;padding:12px}
+header{display:flex;gap:12px;align-items:center}
+.logo{display:flex;gap:4px;align-items:center;height:40px}
+.logo i{width:8px;border-radius:2px;background:var(--up);height:24px}
+.logo i:nth-child(2){background:var(--down);height:16px;margin-top:10px}
+.logo i:nth-child(3){height:34px}
+h1{margin:0;font:700 26px/1.1 "Barlow Semi Condensed",Barlow,sans-serif}
+h2{margin:0;font-size:18px}p{margin:2px 0;color:var(--mute);font-size:14px}
+#tape{min-height:48px;border-block:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;overflow-x:auto;max-width:1180px;margin:auto;padding:0 12px}
+button{font:600 15px Barlow,system-ui,sans-serif;white-space:nowrap;cursor:pointer;color:var(--mute);background:none;border:0;padding:13px 10px;border-bottom:3px solid transparent}
+button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--gold)}
+#syms{padding:10px 0}
+#syms button{border:1px solid var(--line);border-radius:6px;padding:7px 14px;background:var(--panel)}
+#syms button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--bg)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.head{padding:10px 14px;border-bottom:1px solid var(--line)}
+.two{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--line);background:linear-gradient(currentColor,currentColor) left bottom/var(--w) 2px no-repeat}
+.up{color:var(--up)}.down{color:var(--down)}
+a{color:var(--ink)}#note{padding:8px 14px}
+</style>
+</head>
+<body>
+<header><div class="logo" aria-hidden="true"><i></i><i></i><i></i></div><div><h1>Surya’s Market Desk</h1><p>Green means up, red means down.</p></div></header>
+<div id="tape"></div>
+<nav><div class="row" id="tabs"></div></nav>
+<main>
+<p id="help"></p>
+<div id="market">
+ <div class="row" id="syms"></div>
+ <section class="panel"><div class="head"><h2>1. Price chart</h2><p>Each candle shows how price moved in one time period.</p></div><div id="chart" style="height:clamp(440px,70vh,600px)"></div></section>
+ <div class="two">
+  <section class="panel"><div class="head"><h2>2. Signal meter</h2><p>Sell, neutral or buy, from indicators. Not a prediction.</p></div><div id="gauge" style="height:430px"></div></section>
+  <section class="panel"><div class="head"><h2>3. News</h2><p>What may be moving this market.</p></div><div id="news" style="height:430px"></div></section>
+ </div>
+ <section class="panel" id="movesBox"><div class="head"><h2>Biggest days in the past year</h2></div><p id="note"></p><ul id="moves"></ul></section>
+</div>
+<div id="calendar" hidden><section class="panel"><div class="head"><h2>Economic calendar</h2><p>Big events can move prices sharply.</p></div><div id="events" style="height:650px"></div></section></div>
+</main>
+<footer><p>Charts, news and calendar by <a href="https://www.tradingview.com/">TradingView</a>. Big-day data from Binance. For learning, not financial advice.</p></footer>
+<script>
+const TABS={
+ Intraday:{i:"5",g:"15m",s:{"Gold":"OANDA:XAUUSD","XAUT":"OKX:XAUTUSDT","Bitcoin":"BINANCE:BTCUSDT","EUR/USD":"FX:EURUSD","Sensex":"BSE:SENSEX"}},
+ Stocks:{i:"D",g:"1D",s:{"Sensex":"BSE:SENSEX","Reliance":"BSE:RELIANCE","TCS":"BSE:TCS","HDFC Bank":"BSE:HDFCBANK","Apple":"NASDAQ:AAPL","Nvidia":"NASDAQ:NVDA"}},
+ Forex:{i:"60",g:"1D",s:{"EUR/USD":"FX:EURUSD","GBP/USD":"FX:GBPUSD","USD/JPY":"FX:USDJPY","USD/INR":"FX_IDC:USDINR"}},
+ Crypto:{i:"60",g:"1D",s:{"Bitcoin":"BINANCE:BTCUSDT","Ethereum":"BINANCE:ETHUSDT","Solana":"BINANCE:SOLUSDT","XRP":"BINANCE:XRPUSDT"}},
+ Calendar:null
+};
+const HIST={"BINANCE:BTCUSDT":["BTCUSDT","bitcoin"],"BINANCE:ETHUSDT":["ETHUSDT","ethereum"],"BINANCE:SOLUSDT":["SOLUSDT","solana"],"BINANCE:XRPUSDT":["XRPUSDT","XRP"],"OANDA:XAUUSD":["PAXGUSDT","gold price"],"OKX:XAUTUSDT":["PAXGUSDT","gold price"]};
+const $=id=>document.getElementById(id);
+const theme="dark";
+const HELP={Intraday:"Buy and sell within the same day. Short time frames.",Stocks:"Company shares and the Sensex. Daily view.",Forex:"Currency pairs, such as dollar against rupee.",Crypto:"Digital coins. This market never closes.",Calendar:"Scheduled announcements to watch."};
+let tab="Intraday",current="";
+
+function widget(id,name,cfg){
+ const box=document.createElement("div");
+ box.className="tradingview-widget-container";box.style.height="100%";
+ box.innerHTML='<div class="tradingview-widget-container__widget" style="height:100%"></div>';
+ const s=document.createElement("script");
+ s.src="https://s3.tradingview.com/external-embedding/embed-widget-"+name+".js";s.async=true;
+ s.textContent=JSON.stringify({width:"100%",height:"100%",colorTheme:theme,locale:"en",isTransparent:true,...cfg});
+ box.appendChild(s);$(id).replaceChildren(box);
+}
+function buttons(el,names,active,pick){
+ el.replaceChildren(...names.map(n=>{const b=document.createElement("button");b.textContent=n;b.setAttribute("aria-pressed",n===active);b.onclick=()=>pick(n);return b}));
+}
+function showTab(t){
+ tab=t;$("help").textContent=HELP[t];buttons($("tabs"),Object.keys(TABS),t,showTab);
+ $("market").hidden=!TABS[t];$("calendar").hidden=!!TABS[t];
+ if(TABS[t])showSymbol(Object.keys(TABS[t].s)[0]);
+ else widget("events","events",{importanceFilter:"0,1",countryFilter:"us,in,eu,gb,jp,cn"});
+}
+function showSymbol(n){
+ const t=TABS[tab],sym=t.s[n];current=sym;
+ buttons($("syms"),Object.keys(t.s),n,showSymbol);
+ widget("chart","advanced-chart",{autosize:true,symbol:sym,interval:t.i,theme,timezone:"Asia/Kolkata",style:"1",allow_symbol_change:true,withdateranges:true,backgroundColor:"#101b2e",gridColor:"rgba(147,164,192,0.12)"});
+ widget("gauge","technical-analysis",{symbol:sym,interval:t.g,showIntervalTabs:true});
+ widget("news","timeline",{feedMode:"symbol",symbol:sym,displayMode:"regular"});
+ moves(sym);
+}
+async function moves(sym){
+ const h=HIST[sym];$("movesBox").hidden=!h;if(!h)return;
+ $("moves").replaceChildren();$("note").textContent="Loading…";
+ try{
+  const r=await fetch("https://data-api.binance.vision/api/v3/klines?interval=1d&limit=365&symbol="+h[0]);
+  if(!r.ok)throw 0;
+  const days=(await r.json()).map(k=>({t:k[0],p:(k[4]/k[1]-1)*100})).sort((a,b)=>Math.abs(b.p)-Math.abs(a.p)).slice(0,8);
+  if(current!==sym)return;
+  $("note").textContent="Tap a date to search news from around that day."+(h[0]==="PAXGUSDT"?" Uses the PAXG gold token as a stand-in for gold.":"");
+  $("moves").replaceChildren(...days.map(d=>{
+   const day=x=>new Date(d.t+x*864e5).toISOString().slice(0,10);
+   const li=document.createElement("li"),a=document.createElement("a");
+   a.href="https://news.google.com/search?q="+encodeURIComponent(h[1]+" after:"+day(-1)+" before:"+day(2));
+   a.target="_blank";a.rel="noopener";a.textContent="News for "+new Date(d.t).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+   const b=document.createElement("b");b.textContent=(d.p>0?"▲ up ":"▼ down ")+Math.abs(d.p).toFixed(1)+"%";b.className=li.className=d.p>0?"up":"down";li.style.setProperty("--w",Math.min(100,Math.abs(d.p)*6)+"%");li.append(a,b);
+   return li;
+  }));
+ }catch(e){if(current===sym)$("note").textContent="Couldn’t load price history. Check your internet and tap the symbol again."}
+}
+showTab("Intraday");
+widget("tape","ticker-tape",{symbols:[["OANDA:XAUUSD","Gold"],["BINANCE:BTCUSDT","Bitcoin"],["BINANCE:ETHUSDT","Ethereum"],["FX:EURUSD","EUR/USD"],["FX_IDC:USDINR","USD/INR"],["BSE:SENSEX","Sensex"]].map(([proName,title])=>({proName,title})),displayMode:"adaptive",showSymbolLogo:true});
+</script>
+</body>
+</html>
