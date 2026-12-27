@@ -22,7 +22,7 @@ page.innerHTML=`
 <div class="row" style="margin-bottom:12px"><label for="u2-instrument">Instrument</label><select id="u2-instrument" style="width:auto;max-width:280px"></select><span class="pill">FREE PUBLIC DATA</span></div>
 <div class="u2-tabs"><button data-tab="chart" class="active">Chart</button><button data-tab="news">News</button><button data-tab="history">History</button><button data-tab="overview">Overview</button></div>
 <div id="u2-chart-tab"><div class="u2-box"><div class="u2-head"><b>Advanced chart</b><span class="u2-muted" id="u2-symbol"></span></div><div id="u2-chart" style="height:520px"></div></div>
-<div class="u2-box"><div class="u2-head"><b>Latest news</b><span class="u2-muted">Instrument-specific headlines</span></div><div class="u2-body" id="u2-latest"></div></div>
+<div class="u2-box"><div class="u2-head"><b>Latest news</b><button class="btn small" id="u2-news-retry">Retry news</button></div><div class="u2-body" id="u2-latest"></div></div>
 <div class="u2-box u2-secondary"><div class="u2-head"><b>Historical news timeline</b></div><div class="u2-body" id="u2-timeline"></div></div>
 <div class="u2-box u2-secondary"><div class="u2-head"><b>Historical price performance</b></div><div class="u2-body" id="u2-inline-price"></div></div></div>
 <div id="u2-news-tab" class="hidden"><div class="u2-box"><div class="u2-head"><b>News archive</b><span class="u2-muted">GDELT public index</span></div><div class="u2-body" id="u2-news-full"></div></div></div>
@@ -31,7 +31,7 @@ page.innerHTML=`
 main.appendChild(page);
 const navbtn=document.createElement("button");navbtn.dataset.page="intelligence";navbtn.textContent="Intelligence";nav.appendChild(navbtn);
 const oldGo=window.go;window.go=function(p){if(p!=="intelligence")return oldGo(p);document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));["overview","charts","paper","watchlist","calendar","intelligence"].forEach(k=>{if($(k))$(k).classList.toggle("hidden",k!==p)});render()};
-navbtn.onclick=()=>window.go("intelligence");
+navbtn.onclick=()=>window.go("intelligence");$("u2-news-retry").onclick=loadNews;
 const pick=$("u2-instrument");INSTRUMENTS.forEach(x=>{const o=document.createElement("option");o.value=x.symbol;o.textContent=x.name+" · "+x.symbol;pick.appendChild(o)});
 function setTab(t){state.tab=t;["chart","news","history","overview"].forEach(k=>$("u2-"+k+"-tab").classList.toggle("hidden",k!==t));page.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));if(t==="history")loadPrices()}
 page.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
